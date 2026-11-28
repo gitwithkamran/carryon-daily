@@ -4,11 +4,45 @@ import { StrictMode, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { showToast } from '@devvit/web/client';
 import type { InitResponse, SubmitResponse, ErrorResponse, LeaderRow, MyResult } from '../shared/api';
-import { check, dayKey, getPuzzle, rotated, shareText, type Placement } from '../shared/puzzle';
+import { check, dayKey, getPuzzle, rotated, shareText, type Placement, type Puzzle } from '../shared/puzzle';
 
-const COLORS = ['#f4a259', '#5b8e7d', '#bc4b51', '#8cb369', '#4f6d7a', '#e07a5f', '#81b29a', '#f2cc8f', '#3d5a80', '#c08497', '#98c1d9', '#ee964b'];
+const COLORS = ['#ff6b5b', '#2a9d8f', '#ffb347', '#6c63ff', '#e76f51', '#43aa8b', '#f9c74f', '#577590', '#f28482', '#90be6d', '#4cc9f0', '#b5838d'];
+const IATA: Record<string, string> = { Lisbon: 'LIS', Oslo: 'OSL', London: 'LHR', Marrakesh: 'RAK', Tokyo: 'HND', Valencia: 'VLC', Paris: 'CDG' };
 
 type Phase = 'loading' | 'play' | 'done';
+
+const BoardingPass = ({ puzzle, children }: { puzzle: Puzzle; children?: React.ReactNode }) => {
+  const to = IATA[puzzle.trip.city] ?? 'XXX';
+  const from = to === 'VLC' ? 'MAD' : 'VLC';
+  return (
+    <div className="pass flex w-full max-w-md overflow-hidden">
+      <div className="flex-1 p-3">
+        <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-widest text-[#e84f43]">
+          <span>Boarding pass</span>
+          <span>Flight CO-{String(puzzle.number).padStart(3, '0')}</span>
+        </div>
+        <div className="mt-1 flex items-end gap-2">
+          <span className="code opacity-40">{from}</span>
+          <span className="pb-1 text-lg">✈︎</span>
+          <span className="code">{to}</span>
+          <span className="ml-auto text-right text-xs leading-tight">
+            <b>{puzzle.trip.city}</b>
+            <br />
+            {puzzle.trip.season}
+          </span>
+        </div>
+        <p className="mt-1 text-xs italic opacity-75">“{puzzle.trip.tip}”</p>
+        {children}
+      </div>
+      <div className="pass-divider flex w-16 flex-col items-center justify-center gap-1 p-2 text-center text-[9px] font-bold uppercase leading-tight opacity-70">
+        <span>Gate</span>
+        <span className="text-lg">{(puzzle.number % 9) + 1}</span>
+        <span>Bag</span>
+        <span className="text-sm">{puzzle.limit}kg</span>
+      </div>
+    </div>
+  );
+};
 
 export const App = () => {
   const puzzle = useMemo(() => getPuzzle(dayKey()), []);
@@ -48,12 +82,13 @@ export const App = () => {
   const kg = Math.round(Object.keys(placement).reduce((s, id) => s + puzzle.items[Number(id)]!.kg, 0) * 10) / 10;
   const value = Object.keys(placement).reduce((s, id) => s + puzzle.items[Number(id)]!.value, 0);
   const over = kg > puzzle.limit;
+  const fill = Math.min(100, (kg / puzzle.limit) * 100);
 
   const ghost = useMemo(() => {
     if (selected === null || !hover) return null;
     const cells = rotated(puzzle.items[selected]!.cells, rot).map(([cx, cy]) => [hover.x + cx, hover.y + cy] as const);
     const trial = check(puzzle, { ...placement, [selected]: { x: hover.x, y: hover.y, rot } });
-    return { cells, ok: trial.ok };
+    return { cells, ok: trial.ok || (!trial.ok && trial.reason.startsWith('Too heavy')) };
   }, [selected, hover, rot, placement, puzzle]);
 
   const place = (x: number, y: number) => {
@@ -122,95 +157,148 @@ export const App = () => {
   };
 
   if (phase === 'loading') {
-    return <div className="flex min-h-screen items-center justify-center bg-[#fdf6ec] text-[#3d405b]">Unzipping today’s suitcase…</div>;
+    return (
+      <div className="sky flex items-center justify-center text-lg font-bold text-white">
+        <span className="animate-bounce">🧳 Unzipping today’s suitcase…</span>
+      </div>
+    );
   }
 
   if (phase === 'done' && result) {
     const n = Math.round(result.pct / 10);
+    const headline = result.pct === 100 ? 'Perfect pack!' : result.pct >= 85 ? 'Smooth flight!' : result.pct >= 60 ? 'Bag closed!' : 'Made the flight!';
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#fdf6ec] p-4 text-[#3d405b]">
-        <div className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-lg">
-          <p className="text-xs uppercase tracking-widest text-[#bc4b51]">Carry-On #{puzzle.number} · {puzzle.trip.city}</p>
-          <h1 className="mt-1 text-3xl font-extrabold">{result.pct === 100 ? 'Perfect pack! 🏆' : result.pct >= 80 ? 'Great packing! ✈️' : 'Bag closed! 🧳'}</h1>
-          <p className="mt-3 text-2xl tracking-tight">{'🟩'.repeat(n)}{'⬜'.repeat(10 - n)}</p>
-          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-            <Stat label="Score" value={`${result.value}/${puzzle.best}`} />
-            <Stat label="Weight" value={`${result.kg} kg`} />
-            <Stat label="Streak" value={`🔥 ${streak}`} />
+      <div className="sky relative flex flex-col items-center justify-center gap-4 p-4">
+        {result.pct >= 85 &&
+          Array.from({ length: 18 }, (_, i) => (
+            <span key={i} className="confetti" style={{ left: `${(i * 37) % 100}%`, animationDuration: `${2.5 + (i % 5) * 0.4}s`, animationDelay: `${(i % 6) * 0.15}s` }}>
+              {['🎉', '✈️', '🧳', '⭐', '🌴', '🎊'][i % 6]}
+            </span>
+          ))}
+        <div className="pass relative w-full max-w-sm p-5">
+          <span className="stamp">BOARDED</span>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-[#e84f43]">Carry-On #{puzzle.number} · {puzzle.trip.city}</p>
+          <h1 className="mt-1 text-3xl font-black">{headline}</h1>
+          <div className="mt-4 flex items-center gap-4">
+            <div className="ring shrink-0" style={{ background: `conic-gradient(#2a9d8f ${result.pct * 3.6}deg, #eadccb 0)` }}>
+              <div>
+                <span className="text-2xl font-black">{result.pct}%</span>
+              </div>
+            </div>
+            <div className="grid flex-1 grid-cols-1 gap-1 text-sm">
+              <Stat label="Score" value={`${result.value} / ${puzzle.best} pts`} />
+              <Stat label="Weight" value={`${result.kg} / ${puzzle.limit} kg`} />
+              <Stat label="Streak" value={`🔥 ${streak} day${streak === 1 ? '' : 's'}`} />
+            </div>
           </div>
-          <p className="mt-3 text-sm">#{result.rank || '–'} of {players} travellers today · average {avgPct}%</p>
+          <p className="mt-3 text-center text-xl tracking-tight">{'🟩'.repeat(n)}{'⬜'.repeat(10 - n)}</p>
+          <p className="mt-2 text-center text-sm">
+            #{result.rank || '–'} of {players} travellers today · avg {avgPct}%
+          </p>
           {top.length > 0 && (
             <ol className="mt-3 space-y-1 text-sm">
               {top.map((r, i) => (
-                <li key={r.username} className="flex justify-between rounded-lg bg-[#fdf6ec] px-3 py-1">
+                <li key={r.username} className="flex justify-between rounded-lg bg-[#f6ecdc] px-3 py-1.5">
                   <span>{['🥇', '🥈', '🥉', '4.', '5.'][i]} u/{r.username}</span>
-                  <span className="font-semibold">{r.value} pts</span>
+                  <span className="font-bold">{r.value}</span>
                 </li>
               ))}
             </ol>
           )}
-          <button className="mt-4 w-full rounded-full bg-[#bc4b51] py-3 font-bold text-white" onClick={() => void copyShare()}>
-            Copy result for the comments
+          <button className="cta mt-5 w-full rounded-full py-3 font-black text-white" onClick={() => void copyShare()}>
+            💬 Copy result for the comments
           </button>
-          <p className="mt-2 text-center text-xs opacity-70">A new trip lands every day at 00:00 UTC. Come back to keep your streak!</p>
+          <p className="mt-3 text-center text-xs opacity-60">Next flight departs at 00:00 UTC. Keep your streak alive!</p>
         </div>
       </div>
     );
   }
 
   const tray = puzzle.items.filter((it) => placement[it.id] === undefined);
-  const cellSize = 'min(15vw, 58px)';
+  const cell = 'min(15.5vw, 60px)';
+  const same = (x: number, y: number, id: number) => (grid?.[y]?.[x] ?? -2) === id;
 
   return (
-    <div className="flex min-h-screen flex-col items-center gap-3 bg-[#fdf6ec] p-3 text-[#3d405b] select-none">
-      <header className="w-full max-w-md text-center">
-        <p className="text-xs uppercase tracking-widest text-[#bc4b51]">Carry-On #{puzzle.number}</p>
-        <h1 className="text-xl font-extrabold">{puzzle.trip.season} · {puzzle.trip.city}</h1>
-        <p className="text-sm opacity-80">{puzzle.trip.tip}</p>
-      </header>
+    <div className="sky relative flex flex-col items-center gap-3 p-3 pb-6 select-none">
+      <span className="plane">✈️</span>
+      <BoardingPass puzzle={puzzle} />
 
-      <div className="flex w-full max-w-md items-center gap-2 text-sm">
-        <div className="h-3 flex-1 overflow-hidden rounded-full bg-[#e8dcc8]">
-          <div className={`h-full ${over ? 'bg-[#bc4b51]' : 'bg-[#5b8e7d]'}`} style={{ width: `${Math.min(100, (kg / puzzle.limit) * 100)}%` }} />
+      <div className="scale-tag flex w-full max-w-md items-center gap-2 px-3 py-1.5 text-sm">
+        <span>⚖️</span>
+        <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-[#eadccb]">
+          <div
+            className="h-full rounded-full transition-all duration-300"
+            style={{ width: `${fill}%`, background: over ? '#e84f43' : fill > 85 ? '#ffb347' : '#2a9d8f' }}
+          />
         </div>
-        <span className={`w-20 text-right font-semibold ${over ? 'text-[#bc4b51]' : ''}`}>{kg}/{puzzle.limit} kg</span>
-        <span className="w-16 text-right font-bold">{value} pts</span>
+        <span className={`font-black ${over ? 'text-[#e84f43]' : ''}`}>
+          {kg}/{puzzle.limit}kg
+        </span>
+        <span className="rounded-full bg-[#1f2a44] px-2 py-0.5 text-xs font-black text-white">{value} pts</span>
       </div>
 
-      <div
-        className="grid rounded-2xl border-4 border-[#3d405b] bg-[#3d405b] p-1 shadow-xl"
-        style={{ gridTemplateColumns: `repeat(${puzzle.w}, ${cellSize})`, gap: 3 }}
-        onMouseLeave={() => setHover(null)}
-      >
-        {Array.from({ length: puzzle.h * puzzle.w }, (_, i) => {
-          const x = i % puzzle.w;
-          const y = Math.floor(i / puzzle.w);
-          const occ = grid?.[y]?.[x] ?? -1;
-          const isGhost = ghost?.cells.some(([gx, gy]) => gx === x && gy === y);
-          const anchor = occ >= 0 && placement[occ]?.x === x && placement[occ]?.y === y;
-          return (
-            <button
-              key={i}
-              aria-label={`Row ${y + 1} column ${x + 1}`}
-              className="flex items-center justify-center rounded-md text-2xl transition-colors"
-              style={{
-                width: cellSize,
-                height: cellSize,
-                background: occ >= 0 ? COLORS[occ % COLORS.length] : isGhost ? (ghost?.ok ? '#8cb36988' : '#bc4b5188') : '#f7efe2',
-              }}
-              onMouseEnter={() => setHover({ x, y })}
-              onClick={() => place(x, y)}
-            >
-              {anchor ? puzzle.items[occ]!.emoji : ''}
-            </button>
-          );
-        })}
+      <div className="suitcase" onMouseLeave={() => setHover(null)}>
+        <div className="stitch grid" style={{ gridTemplateColumns: `repeat(${puzzle.w}, ${cell})` }}>
+          {Array.from({ length: puzzle.h * puzzle.w }, (_, i) => {
+            const x = i % puzzle.w;
+            const y = Math.floor(i / puzzle.w);
+            const occ = grid?.[y]?.[x] ?? -1;
+            const isGhost = ghost?.cells.some(([gx, gy]) => gx === x && gy === y);
+            const anchor = occ >= 0 && placement[occ]?.x === x && placement[occ]?.y === y;
+            const color = occ >= 0 ? COLORS[occ % COLORS.length]! : '';
+            // Merge cells of the same item into one solid packing cube.
+            const r = 9;
+            const style =
+              occ >= 0
+                ? {
+                    background: color,
+                    left: same(x - 1, y, occ) ? -2 : 2,
+                    right: same(x + 1, y, occ) ? -2 : 2,
+                    top: same(x, y - 1, occ) ? -2 : 2,
+                    bottom: same(x, y + 1, occ) ? -2 : 2,
+                    borderTopLeftRadius: same(x - 1, y, occ) || same(x, y - 1, occ) ? 0 : r,
+                    borderTopRightRadius: same(x + 1, y, occ) || same(x, y - 1, occ) ? 0 : r,
+                    borderBottomLeftRadius: same(x - 1, y, occ) || same(x, y + 1, occ) ? 0 : r,
+                    borderBottomRightRadius: same(x + 1, y, occ) || same(x, y + 1, occ) ? 0 : r,
+                    boxShadow: `${same(x, y + 1, occ) ? '' : 'inset 0 -3px 0 rgba(0,0,0,0.18),'} ${same(x, y - 1, occ) ? '' : 'inset 0 2px 0 rgba(255,255,255,0.35),'} 0 0 0 0 transparent`,
+                  }
+                : undefined;
+            return (
+              <button
+                key={i}
+                aria-label={`Row ${y + 1} column ${x + 1}`}
+                className="slot"
+                style={{ width: cell, height: cell }}
+                onMouseEnter={() => setHover({ x, y })}
+                onClick={() => place(x, y)}
+              >
+                <div
+                  className="slot-empty absolute inset-[2px]"
+                  style={isGhost ? { background: ghost?.ok ? 'rgba(42,157,143,0.35)' : 'rgba(232,79,67,0.35)', boxShadow: 'none' } : undefined}
+                />
+                {occ >= 0 && (
+                  <div className="cube" style={style}>
+                    {anchor ? puzzle.items[occ]!.emoji : ''}
+                  </div>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <div className="wheels">
+          <span />
+          <span />
+        </div>
       </div>
 
-      <div className="flex w-full max-w-md items-center justify-between text-xs opacity-80">
-        <span>{selected === null ? 'Tap an item, then tap the suitcase. Tap a packed item to take it out.' : `Placing ${puzzle.items[selected]!.emoji} ${puzzle.items[selected]!.name}`}</span>
+      <div className="mt-2 flex w-full max-w-md items-center justify-between gap-2 text-xs font-semibold text-white drop-shadow">
+        <span>
+          {selected === null
+            ? '👆 Pick an item, then tap the suitcase. Tap a packed item to take it out.'
+            : `Placing ${puzzle.items[selected]!.emoji} ${puzzle.items[selected]!.name}: tap where it goes`}
+        </span>
         {selected !== null && (
-          <button className="ml-2 rounded-full bg-[#3d405b] px-3 py-1 font-bold text-white" onClick={() => setRot((r) => (r + 1) % 4)}>
+          <button className="shrink-0 rounded-full bg-white px-3 py-1.5 font-black text-[#1f2a44] shadow" onClick={() => setRot((r) => (r + 1) % 4)}>
             ⟳ Rotate
           </button>
         )}
@@ -224,39 +312,43 @@ export const App = () => {
               setSelected(selected === it.id ? null : it.id);
               setRot(0);
             }}
-            className={`rounded-xl border-2 p-2 text-left text-xs transition ${selected === it.id ? 'border-[#bc4b51] bg-white shadow' : 'border-transparent bg-white/70'}`}
+            className={`tag text-xs ${selected === it.id ? 'on' : ''}`}
           >
             <div className="flex items-center justify-between">
-              <span className="text-xl">{it.emoji}</span>
-              <MiniShape cells={it.cells} color={COLORS[it.id % COLORS.length]!} />
+              <span className="text-2xl">{it.emoji}</span>
+              <MiniShape cells={selected === it.id ? rotated(it.cells, rot) : it.cells} color={COLORS[it.id % COLORS.length]!} />
             </div>
-            <div className="mt-1 font-semibold">{it.name}{it.essential ? ' *' : ''}</div>
-            <div>
-              {it.kg} kg ·{' '}
-              <span className={it.tag === 'boost' ? 'font-bold text-[#5b8e7d]' : it.tag === 'cut' ? 'text-[#bc4b51] line-through' : ''}>
-                {it.value} pts
+            <div className="mt-1 truncate font-black">
+              {it.name}
+              {it.essential ? ' ★' : ''}
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="opacity-70">{it.kg} kg</span>
+              <span
+                className={`rounded-full px-1.5 font-black ${
+                  it.tag === 'boost' ? 'bg-[#2a9d8f] text-white' : it.tag === 'cut' ? 'bg-[#eadccb] text-[#e84f43] line-through' : 'bg-[#f6ecdc]'
+                }`}
+              >
+                {it.value}
+                {it.tag === 'boost' ? '×2' : ''}
               </span>
-              {it.tag === 'boost' ? ' ⬆' : ''}
             </div>
           </button>
         ))}
+        {tray.length === 0 && <p className="col-span-3 text-center text-sm font-bold text-white">Everything is packed! ✨</p>}
       </div>
 
-      <button
-        disabled={busy || over}
-        className="mb-4 w-full max-w-md rounded-full bg-[#bc4b51] py-3 text-lg font-bold text-white disabled:opacity-50"
-        onClick={() => void submit()}
-      >
-        {over ? 'Too heavy to close!' : busy ? 'Closing…' : 'Zip it & fly ✈️'}
+      <button disabled={busy || over} className="cta mt-1 w-full max-w-md rounded-full py-3.5 text-lg font-black text-white disabled:opacity-60" onClick={() => void submit()}>
+        {over ? '🚫 Too heavy to zip!' : busy ? 'Zipping…' : 'Zip it & fly ✈️'}
       </button>
     </div>
   );
 };
 
 const Stat = ({ label, value }: { label: string; value: string }) => (
-  <div className="rounded-xl bg-[#fdf6ec] p-2">
-    <div className="text-[10px] uppercase opacity-60">{label}</div>
-    <div className="font-bold">{value}</div>
+  <div className="flex items-center justify-between rounded-lg bg-[#f6ecdc] px-3 py-1">
+    <span className="text-[10px] font-bold uppercase opacity-60">{label}</span>
+    <span className="font-black">{value}</span>
   </div>
 );
 
@@ -264,10 +356,10 @@ const MiniShape = ({ cells, color }: { cells: [number, number][]; color: string 
   const w = Math.max(...cells.map((c) => c[0])) + 1;
   const h = Math.max(...cells.map((c) => c[1])) + 1;
   return (
-    <div className="grid gap-[1px]" style={{ gridTemplateColumns: `repeat(${w}, 7px)` }}>
+    <div className="grid gap-[1.5px]" style={{ gridTemplateColumns: `repeat(${w}, 8px)` }}>
       {Array.from({ length: w * h }, (_, i) => {
         const on = cells.some(([x, y]) => x === i % w && y === Math.floor(i / w));
-        return <span key={i} style={{ width: 7, height: 7, background: on ? color : 'transparent', borderRadius: 1 }} />;
+        return <span key={i} style={{ width: 8, height: 8, background: on ? color : 'transparent', borderRadius: 2 }} />;
       })}
     </div>
   );

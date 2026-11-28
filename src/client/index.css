@@ -1,1 +1,195 @@
 @import 'tailwindcss';
+
+:root {
+  --ink: #1f2a44;
+  --coral: #ff6b5b;
+  --sun: #ffb347;
+  --teal: #2a9d8f;
+  --leather: #8a5a3b;
+  --leather-dark: #5e3b25;
+  --linen: #f6ecdc;
+  font-family: ui-rounded, 'SF Pro Rounded', 'Segoe UI', system-ui, sans-serif;
+}
+
+/* Sunset sky with a faint dotted map texture */
+.sky {
+  background:
+    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.18) 1px, transparent 1.5px) 0 0 / 14px 14px,
+    linear-gradient(170deg, #ffcf8a 0%, #ff9f7a 30%, #e9687a 58%, #5b4b8a 82%, #2b3266 100%);
+  min-height: 100vh;
+  color: var(--ink);
+  overflow-x: hidden;
+}
+
+.plane {
+  position: absolute;
+  top: 18px;
+  left: -40px;
+  font-size: 22px;
+  animation: fly 14s linear infinite;
+  opacity: 0.85;
+  pointer-events: none;
+}
+@keyframes fly {
+  0% { transform: translateX(0) translateY(0) rotate(8deg); }
+  50% { transform: translateX(55vw) translateY(-8px) rotate(4deg); }
+  100% { transform: translateX(115vw) translateY(4px) rotate(8deg); }
+}
+
+/* Boarding pass header */
+.pass {
+  background: #fffaf2;
+  border-radius: 18px;
+  box-shadow: 0 10px 24px rgba(31, 42, 68, 0.25);
+  position: relative;
+}
+.pass::before,
+.pass::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  margin-top: -9px;
+  border-radius: 50%;
+  background: #ff9f7a;
+}
+.pass::before { left: -9px; }
+.pass::after { right: -9px; }
+.pass-divider { border-left: 2px dashed #e2d3bd; }
+.code { font-weight: 900; letter-spacing: 0.04em; font-size: 26px; line-height: 1; }
+
+/* Suitcase */
+.suitcase {
+  position: relative;
+  padding: 12px;
+  border-radius: 22px;
+  background: linear-gradient(160deg, #a8714b, var(--leather) 45%, var(--leather-dark));
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), inset 0 -4px 0 rgba(0, 0, 0, 0.25), 0 18px 30px rgba(20, 15, 40, 0.45);
+  margin-top: 26px;
+}
+.suitcase::before {
+  /* handle */
+  content: '';
+  position: absolute;
+  top: -24px;
+  left: 50%;
+  width: 34%;
+  height: 30px;
+  transform: translateX(-50%);
+  border: 7px solid var(--leather-dark);
+  border-bottom: none;
+  border-radius: 16px 16px 0 0;
+}
+.stitch {
+  border: 2px dashed rgba(255, 230, 200, 0.55);
+  border-radius: 14px;
+  padding: 6px;
+  background:
+    repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.03) 0 6px, transparent 6px 12px),
+    var(--linen);
+}
+.wheels {
+  position: absolute;
+  bottom: -12px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 18px;
+}
+.wheels span {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #555, #111);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.4);
+}
+.slot { position: relative; padding: 2px; }
+.slot-empty { border-radius: 8px; background: rgba(138, 90, 59, 0.08); box-shadow: inset 0 0 0 1px rgba(138, 90, 59, 0.12); }
+.cube {
+  position: absolute;
+  inset: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.18), inset 0 2px 0 rgba(255, 255, 255, 0.35);
+  animation: drop 0.22s ease-out;
+}
+@keyframes drop {
+  from { transform: scale(0.6); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+/* Luggage-tag item cards */
+.tag {
+  position: relative;
+  background: #fffaf2;
+  border-radius: 6px 14px 14px 6px;
+  padding: 8px 8px 8px 16px;
+  box-shadow: 0 4px 10px rgba(31, 42, 68, 0.2);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  text-align: left;
+}
+.tag::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin-top: -3.5px;
+  border-radius: 50%;
+  background: #ff9f7a;
+  box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, 0.15);
+}
+.tag:active { transform: scale(0.97); }
+.tag.on { transform: translateY(-3px) rotate(-1.5deg); box-shadow: 0 10px 18px rgba(31, 42, 68, 0.35), 0 0 0 3px var(--coral); }
+
+.scale-tag { background: rgba(255, 250, 242, 0.92); border-radius: 999px; box-shadow: 0 4px 10px rgba(31, 42, 68, 0.2); }
+
+.cta {
+  background: linear-gradient(180deg, #ff7d6b, #e84f43);
+  box-shadow: 0 6px 0 #b53a31, 0 12px 20px rgba(0, 0, 0, 0.3);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+.cta:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 #b53a31, 0 6px 10px rgba(0, 0, 0, 0.3); }
+
+/* Result */
+.stamp {
+  position: absolute;
+  top: 14px;
+  right: 12px;
+  transform: rotate(-14deg);
+  border: 3px solid var(--teal);
+  color: var(--teal);
+  border-radius: 10px;
+  padding: 2px 10px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  animation: stamp 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  animation-delay: 0.2s;
+}
+@keyframes stamp {
+  from { transform: rotate(-14deg) scale(2.4); opacity: 0; }
+  to { transform: rotate(-14deg) scale(1); opacity: 0.9; }
+}
+.ring {
+  width: 108px;
+  height: 108px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.ring > div { width: 84px; height: 84px; border-radius: 50%; background: #fffaf2; display: grid; place-items: center; }
+.confetti {
+  position: fixed;
+  top: -20px;
+  font-size: 20px;
+  animation: fall linear forwards;
+  pointer-events: none;
+}
+@keyframes fall {
+  to { transform: translateY(110vh) rotate(540deg); opacity: 0.2; }
+}

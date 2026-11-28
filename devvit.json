@@ -34,5 +34,13 @@
   "scripts": {
     "dev": "node node_modules/vite/bin/vite.js build --watch",
     "build": "node node_modules/vite/bin/vite.js build"
+  },
+  "scheduler": {
+    "tasks": {
+      "daily-post": {
+        "endpoint": "/internal/scheduler/daily-post",
+        "cron": "1 0 * * *"
+      }
+    }
   }
 }

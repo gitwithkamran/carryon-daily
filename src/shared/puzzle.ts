@@ -76,7 +76,7 @@ const TRIPS: (Trip & { boost: string[]; cut: string[] })[] = [
   { city: 'Paris', season: 'Romantic weekend', tip: 'Capture every moment.', boost: ['Camera', 'Gift'], cut: ['Snacks'] },
 ];
 
-const EPOCH = Date.UTC(2026, 10, 29); // puzzle #1 = 29 Nov 2026
+const EPOCH = Date.UTC(2026, 10, 28); // puzzle #1 = 28 Nov 2026
 
 function rng(seed: number) {
   return () => {
