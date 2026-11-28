@@ -1,6 +1,6 @@
 import './index.css';
 
-import { StrictMode, useEffect, useMemo, useState } from 'react';
+import { StrictMode, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { showToast } from '@devvit/web/client';
 import type { InitResponse, SubmitResponse, ErrorResponse, LeaderRow, MyResult } from '../shared/api';
@@ -11,7 +11,7 @@ const IATA: Record<string, string> = { Lisbon: 'LIS', Oslo: 'OSL', London: 'LHR'
 
 type Phase = 'loading' | 'play' | 'done';
 
-const BoardingPass = ({ puzzle, children }: { puzzle: Puzzle; children?: React.ReactNode }) => {
+const BoardingPass = ({ puzzle, children }: { puzzle: Puzzle; children?: ReactNode }) => {
   const to = IATA[puzzle.trip.city] ?? 'XXX';
   const from = to === 'VLC' ? 'MAD' : 'VLC';
   return (
