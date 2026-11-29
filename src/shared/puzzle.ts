@@ -175,59 +175,106 @@ export function check(puzzle: Puzzle, placement: Placement): CheckResult {
   return { ok: true, kg, value, grid };
 }
 
-function solve(puzzle: Puzzle): number {
-  const order = [...puzzle.items].sort((a, b) => b.value / b.cells.length - a.value / a.cells.length);
-  const variants = order.map((it) => {
-    const seen = new Set<string>();
-    const out: Cell[][] = [];
-    let c = it.cells;
-    for (let r = 0; r < 4; r++) {
-      const k = JSON.stringify([...c].sort());
-      if (!seen.has(k)) {
-        seen.add(k);
-        out.push(c);
-      }
-      c = rotate(c);
+function variantsOf(cells: Cell[]): { rot: number; cells: Cell[] }[] {
+  const seen = new Set<string>();
+  const out: { rot: number; cells: Cell[] }[] = [];
+  for (let r = 0; r < 4; r++) {
+    const c = rotated(cells, r);
+    const k = JSON.stringify([...c].sort((a, b) => a[1] - b[1] || a[0] - b[0]));
+    if (!seen.has(k)) {
+      seen.add(k);
+      out.push({ rot: r, cells: c });
     }
-    return out;
-  });
+  }
+  return out;
+}
+
+// Can exactly these items be placed in the suitcase? Backtracking on the first empty cell (either an item's
+// top-left cell covers it, or it stays empty). Returns a placement in the game's own format, or null.
+function pack(puzzle: Puzzle, ids: number[]): Placement | null {
   const grid = Array.from({ length: puzzle.h }, () => Array<boolean>(puzzle.w).fill(false));
-  const remaining = order.map((_, i) => order.slice(i).reduce((s, it) => s + it.value, 0));
-  let best = 0;
-  let steps = 0;
-  const fits = (cells: Cell[], x: number, y: number) =>
-    cells.every(([cx, cy]) => {
-      const X = x + cx;
-      const Y = y + cy;
-      return X < puzzle.w && Y < puzzle.h && !grid[Y]![X];
-    });
-  const mark = (cells: Cell[], x: number, y: number, v: boolean) => {
-    for (const [cx, cy] of cells) grid[y + cy]![x + cx] = v;
-  };
-  const go = (i: number, kg: number, value: number): void => {
-    if (++steps > 400000) return;
-    if (value > best) best = value;
-    if (i === order.length || value + remaining[i]! <= best) return;
-    const it = order[i]!;
-    if (kg + it.kg <= puzzle.limit + 1e-9) {
-      for (const cells of variants[i]!) {
-        let placed = false;
-        for (let y = 0; y < puzzle.h && !placed; y++) {
-          for (let x = 0; x < puzzle.w && !placed; x++) {
-            if (fits(cells, x, y)) {
-              mark(cells, x, y, true);
-              go(i + 1, kg + it.kg, value + it.value);
-              mark(cells, x, y, false);
-              placed = true;
-            }
-          }
+  const shapes = ids.map((id) => variantsOf(puzzle.items[id]!.cells));
+  const used = ids.map(() => false);
+  const placement: Placement = {};
+  const spare = puzzle.w * puzzle.h - ids.reduce((s, id) => s + puzzle.items[id]!.cells.length, 0);
+  const go = (skipped: number): boolean => {
+    if (used.every(Boolean)) return true;
+    let cx = -1;
+    let cy = -1;
+    for (let y = 0; y < puzzle.h && cx < 0; y++) {
+      for (let x = 0; x < puzzle.w; x++) {
+        if (!grid[y]![x]) {
+          cx = x;
+          cy = y;
+          break;
         }
       }
     }
-    go(i + 1, kg, value);
+    if (cx < 0) return false;
+    for (let i = 0; i < ids.length; i++) {
+      if (used[i]) continue;
+      for (const v of shapes[i]!) {
+        const [ax, ay] = [...v.cells].sort((a, b) => a[1] - b[1] || a[0] - b[0])[0]!;
+        const ox = cx - ax;
+        const oy = cy - ay;
+        const ok = v.cells.every(([x, y]) => {
+          const X = ox + x;
+          const Y = oy + y;
+          return X >= 0 && Y >= 0 && X < puzzle.w && Y < puzzle.h && !grid[Y]![X];
+        });
+        if (!ok) continue;
+        for (const [x, y] of v.cells) grid[oy + y]![ox + x] = true;
+        used[i] = true;
+        placement[String(ids[i])] = { x: ox, y: oy, rot: v.rot };
+        if (go(skipped)) return true;
+        for (const [x, y] of v.cells) grid[oy + y]![ox + x] = false;
+        used[i] = false;
+        delete placement[String(ids[i])];
+      }
+    }
+    if (skipped < spare) {
+      grid[cy]![cx] = true;
+      const r = go(skipped + 1);
+      grid[cy]![cx] = false;
+      return r;
+    }
+    return false;
   };
-  go(0, 0, 0);
-  return best;
+  return go(0) ? placement : null;
+}
+
+// EXACT optimum (replaces a first-fit heuristic that could under-report the best score, e.g. 73 vs 76 on 2 Dec 2026):
+// every item subset within the weight and space budget, highest value first, until one physically packs.
+// 12 items -> at most 4,096 subsets; a few milliseconds per day. The returned placement proves the score.
+export function solveExact(puzzle: Puzzle): { best: number; placement: Placement } {
+  const n = puzzle.items.length;
+  const cands: { v: number; ids: number[] }[] = [];
+  for (let mask = 0; mask < 1 << n; mask++) {
+    let kg = 0;
+    let v = 0;
+    let cells = 0;
+    const ids: number[] = [];
+    for (let i = 0; i < n; i++) {
+      if (mask & (1 << i)) {
+        const it = puzzle.items[i]!;
+        kg += it.kg;
+        v += it.value;
+        cells += it.cells.length;
+        ids.push(i);
+      }
+    }
+    if (Math.round(kg * 10) / 10 <= puzzle.limit && cells <= puzzle.w * puzzle.h) cands.push({ v, ids });
+  }
+  cands.sort((a, b) => b.v - a.v);
+  for (const c of cands) {
+    const placement = pack(puzzle, c.ids);
+    if (placement) return { best: c.v, placement };
+  }
+  return { best: 0, placement: {} };
+}
+
+function solve(puzzle: Puzzle): number {
+  return solveExact(puzzle).best;
 }
 
 export function pctOf(puzzle: Puzzle, value: number) {
