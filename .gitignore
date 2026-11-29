@@ -2,3 +2,5 @@ node_modules
 .DS_Store
 dist
 .env
+video/
+DEVPOST_SUBMISSION_DRAFT.md
